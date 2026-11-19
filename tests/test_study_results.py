@@ -108,6 +108,54 @@ class StudyResultsTest(unittest.TestCase):
             self.assertIn("duplicate submission", out.stdout)
             self.assertEqual(len((tmp / "out.csv").read_text().strip().splitlines()), 1 + 24)
 
+    def test_part1_metrics(self):
+        # 3 of the 12 study claims are Supported by this made-up gold (two in set A, one in B); the rest are Refuted.
+        gold = {c["claim_id"]: {"gold": "Supported" if i % 4 == 0 else "Refuted", "model": "Refuted"} for i, c in enumerate(SELECTION)}
+        always_accept = analyze.participant_table(analyze.flatten(fake_participant("p", 1, "Supported"), gold))
+        for row in always_accept:  # accepts everything: all Supported right, all others wrong
+            self.assertAlmostEqual(row["balanced_accuracy"], 0.5)
+            self.assertEqual(row["false_reassurance"], row["fr_denominator"])
+            self.assertEqual(row["false_alarm"], 0)
+        always_withhold = analyze.participant_table(analyze.flatten(fake_participant("p", 1, "Refuted"), gold))
+        for row in always_withhold:
+            self.assertAlmostEqual(row["balanced_accuracy"], 0.5)
+            self.assertEqual(row["false_reassurance"], 0)
+            self.assertEqual(row["false_alarm"], row["fa_denominator"])
+        # denominators add up to the 12 claims across the two arms
+        self.assertEqual(sum(r["fr_denominator"] + r["fa_denominator"] for r in always_accept), 12)
+
+    def test_perfect_participant_has_balanced_accuracy_one(self):
+        gold = {c["claim_id"]: {"gold": "Supported" if i % 3 == 0 else "Refuted", "model": "Refuted"} for i, c in enumerate(SELECTION)}
+        person = fake_participant("p", 2)
+        for t in person["trials"]:
+            t["answer"] = gold[t["claim_id"]]["gold"]
+        rows = analyze.participant_table(analyze.flatten(person, gold))
+        self.assertTrue(all(r["balanced_accuracy"] == 1.0 and r["decision_accuracy"] == 1.0 for r in rows))
+
+    def test_mean_sd_ci(self):
+        m, sd, lo, hi, n = analyze.mean_sd_ci([0.1, 0.3, 0.5])      # mean 0.3, SD 0.2, t(2)=4.303
+        self.assertAlmostEqual(m, 0.3)
+        self.assertAlmostEqual(sd, 0.2)
+        self.assertAlmostEqual(hi - m, 4.303 * 0.2 / 3 ** 0.5, places=3)
+        self.assertEqual(n, 3)
+        self.assertTrue(analyze.mean_sd_ci([0.4])[1] != analyze.mean_sd_ci([0.4])[1])  # SD undefined for one value
+
+    def test_csv_gold_and_outputs(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for i, group in enumerate((1, 2, 3, 4)):
+                (tmp / f"p{i}.json").write_text(json.dumps(fake_participant(f"P0{i}", group, "Refuted")), encoding="utf-8")
+            gold_csv = tmp / "claims.csv"
+            gold_csv.write_text("claim_id,gold,model\n" + "\n".join(
+                f"{c['claim_id']},{'Supported' if i % 4 == 0 else 'Refuted'},Refuted" for i, c in enumerate(SELECTION)), encoding="utf-8")
+            out = subprocess.run([sys.executable, str(ROOT / "scripts" / "analyze_study_results.py"), str(tmp), "--gold", str(gold_csv),
+                                  "--participants-csv", str(tmp / "pp.csv"), "--summary-md", str(tmp / "s.md")], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertEqual(len((tmp / "pp.csv").read_text().strip().splitlines()), 1 + 8)   # 4 people x 2 conditions
+            self.assertIn("balanced accuracy (primary)", (tmp / "s.md").read_text())
+
     def test_apps_script_receiver(self):
         import shutil
         import subprocess
