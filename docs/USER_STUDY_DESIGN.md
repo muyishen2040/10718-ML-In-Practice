@@ -1,4 +1,84 @@
-# User study design (pilot draft)
+# User study design
+
+Owner: Teammate A (interface). Main study (`study-1.0`) set up 2026-11-26, not yet run. The earlier
+within-subject pilot (5 people, `pilot-0.1`) is described at the end. Nothing here claims a benefit;
+results depend on the data.
+
+## Main study: three arms, between subjects
+
+Changed after course feedback: a person sees one kind of support for every claim, so nothing learned in
+one condition carries into another.
+
+- Question: does seeing sources, or sources plus the baseline's verdict, change how accurately people
+  decide to accept (gold Supported) or withhold trust from (Refuted, Not Enough Evidence, Conflicting
+  Evidence) unfamiliar claims? No searching in any arm.
+- Arms (1 : 1 : 1):
+
+| Arm | Condition | What the participant sees |
+| --- | --- | --- |
+| 1 | `claim_only` | The claim only |
+| 2 | `evidence` | The claim and the three BM25 passages, labelled as found by a search system |
+| 3 | `evidence_verdict` | The claim, the saved baseline's verdict (DistilBERT trained on BM25 top three, argmax, no cutoff) with its caution line, and the same three passages |
+
+- Every participant judges all 15 claims in a seeded random order, after one made-up practice claim shown
+  in their own arm's format. Per claim: one of the four labels, confidence 1-5, and "Would you share this
+  claim?" (yes / not sure / no). Time and opened sources are logged. Survey items differ by arm.
+- Assignment: study codes `P###-<arm>` from `configs/user_study_codes_v1.csv` (made by
+  `scripts/make_study_codes.py`, seed 718): 51 codes, arms balanced in blocks of three, so any three
+  consecutive codes cover all arms. Hand codes out in order, never reuse one; give each recruiter a run of
+  consecutive codes. A link `index.html?a=<arm>&p=<id>` also works. The page refuses to start without a valid code.
+- Target 45 completers (15 per arm). Roughly, with a participant-level SD of 0.15 to 0.20 in balanced
+  accuracy, 15 per arm detects a difference of about 15 to 20 percentage points between two arms
+  (two-sided 5%, 80% power); smaller differences, likely between arms 2 and 3, may not be distinguishable.
+- Primary outcome: each participant's balanced accuracy over the 15 claims, averaged within arm; arm 3 vs 1
+  is the primary contrast, 2 vs 1 and 3 vs 2 secondary (Welch intervals). Secondary: false reassurance and
+  false alarm with their denominators, four-way accuracy, confidence, time, share rates (including sharing
+  non-Supported claims), and over-reliance: on the 5 claims where the baseline's accept/withhold decision is
+  wrong, how often people make that same decision in arm 3 compared with arms 1 and 2.
+
+### The 15 claims
+
+The 12 pilot claims plus three (`configs/user_study_claims_v1.json`). 5 Supported, 10 not. The baseline's
+accept/withhold decision is right on 10 and wrong on 5, close to its 68% decision accuracy on eligible dev
+claims. Deliberately chosen, not a random sample; gold labels are only used to choose and to score.
+
+| Claim | Gold | Baseline | Baseline decision | Claim |
+| --- | --- | --- | --- | --- |
+| 00047 | Conflicting | Conflicting | right | Joe Biden said he wants to ban fracking in the US. |
+| 00058 | Conflicting | Refuted | right | Russia sent medical aid to the US, in the form of medical equipment to h… |
+| 00093 | Supported | Refuted | false alarm | US Judge Amy Coney Barrett graduated at the top of her law school class … |
+| 00112 | Refuted | Supported | false reassurance | The Median White Household Wealth In The US Is 81 Times that of The Blac… |
+| 00135 | Not enough evidence | Supported | false reassurance | No one lost their health care because of the Wellmark and Iowa Farm Bure… |
+| 00140 | Supported | Refuted | false alarm | Charlotta Bass was the first Black woman to run for vice president in 19… |
+| 00141 | Refuted | Refuted | right | China seek for court’s approval to kill the over 20,000 coronavirus pati… |
+| 00199 | Supported | Supported | right | For a cumulative 29 of Nigeria's 60 years of existence as a nation, Nige… |
+| 00246 | Refuted | Conflicting | right | A “new virus” disease called Novel Bunya V!rus that is caused by ticks i… |
+| 00257 | Supported | Supported | right | A Maryland man was sentenced to a year in jail for throwing parties. |
+| 00357 | Supported | Supported | right | Edo State in Nigeria has a 19% unemployment rate. |
+| 00363 | Refuted | Refuted | right | Antifa Admit to Igniting Fires All Over The Country To Draw Attention To… |
+| 00375 | Not enough evidence | Not enough evidence | right | Nigeria was the third most terrorised in the world in 2020, after Afghan… |
+| 00467 | Refuted | Refuted | right | Suresh Raina, the Chennai Super Kings (CSK) cricketer, has withdrawn fro… |
+| 00499 | Refuted | Supported | false reassurance | The first night of the US Republican National Convention had 128.4 milli… |
+
+### Running it and analysis
+
+Setup and procedure: [USER_STUDY_PILOT.md](USER_STUDY_PILOT.md) ("Main study"). The receiver
+(`apps/study/apps_script/Code.gs`) now expects `arm`, `condition` and a share answer per claim, so it must be
+deployed again, preferably to a new Sheet. Analysis:
+
+```bash
+python3 scripts/analyze_study_v1.py --raw-csv raw.csv --gold <claims CSV or dev predictions> \
+  --csv judgements.csv --participants-csv participants.csv --summary-md summary.md
+```
+
+It validates each submission (15 claims, arm matches what was shown, answers present, no reused codes) and
+skips pilot submissions.
+
+# Pilot (within-subject, superseded)
+
+The pilot page is in git history (commit `e2e8bab`); `apps/study/` now runs the main study. The pilot
+analysis uses `scripts/analyze_study_results.py`.
+
 
 Owner: Teammate A (interface). Status: draft for the team, pilot not yet run. Written 2026-11-14.
 Course feedback this responds to: the real test of the system is whether users decide not to

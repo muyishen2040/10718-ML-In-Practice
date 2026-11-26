@@ -1,9 +1,35 @@
-# Pilot run: checklist
+# Running the study
 
-Purpose: find problems in the study page and procedure with 2-3 people before recruiting.
-Design and rationale: [USER_STUDY_DESIGN.md](USER_STUDY_DESIGN.md). Pilot data is not used in results.
+Design and rationale: [USER_STUDY_DESIGN.md](USER_STUDY_DESIGN.md).
 
-## Before you start
+## Main study (`study-1.0`, three arms)
+
+1. **Receiver, once.** Done on 2026-11-26: Sheet `10718_Study_v1` (owner's gmail account), standalone Apps Script
+   project with `SHEET_ID` set to that Sheet, token created by running `setupToken()`, deployed as web app
+   "study-1.0 receiver" (execute as owner, access Anyone). To redo it: paste the current
+   `apps/study/apps_script/Code.gs`, set `SHEET_ID` if the project is not bound to the Sheet, run `setupToken()`
+   once and copy the logged token, then deploy (steps below). The pilot's deployment runs older code and
+   rejects main-study submissions.
+2. **Local config.** Put the new web-app URL and token in `apps/study/study_config.js` (git-ignored).
+3. **Test.** Open `apps/study/index.html`, use test codes `T01-1`, `T02-2`, `T03-3`, check the Sheet (15 rows in
+   `trials` per run), then clear the test rows (keep row 1). Done on 2026-11-26: all three saved, then cleared.
+   If a browser has opened the page before, force-reload so it picks up the new `study_config.js`.
+4. **Package.** `zip -r local/claimcheck_study.zip apps/study -x "apps/study/apps_script/*" "apps/study/__pycache__/*" "apps/study/study_config.example.js"`.
+   Share it only with recruiters and participants; it contains the receiver URL and token.
+5. **Codes.** Give each recruiter a run of consecutive codes from `configs/user_study_codes_v1.csv`, in
+   multiples of three (for example P101-P115 to one person, P116-P130 to the next). Hand them out in order,
+   one per participant, never reused. Keep any list linking codes to names private, outside the Sheet and git.
+   If someone drops out, do not reuse the code; take the next one.
+6. **Participants** unzip, open `apps/study/index.html` in Chrome or Safari, type their code, and finish in
+   15-20 minutes. No searching. If the last screen does not say "saved", they download their answers and send the file.
+7. **Check** progress any time: download the Sheet's `raw` tab as CSV and run
+   `python3 scripts/analyze_study_v1.py --raw-csv raw.csv`.
+
+# Pilot run (within-subject, done 2026-11-17 to 19)
+
+Kept for the record; the current page runs the main study.
+
+### Before you start
 
 1. Pick participants who have not seen the claims, and give each a code `P01-<group>`
    (for example `P01-1`, `P02-2`, `P03-3`; the number after the dash is the group, 1-4).
@@ -15,7 +41,7 @@ Design and rationale: [USER_STUDY_DESIGN.md](USER_STUDY_DESIGN.md). Pilot data i
      `index.html?g=1&p=P01` (open from disk, or `cd apps/study && python3 -m http.server 8766`).
 3. Tell them: about 20 minutes, no searching, there are no trick questions, a made-up practice claim comes first.
 
-## What to watch for
+### What to watch for
 
 - Do they understand the four answer options? Do they hesitate between "Not enough evidence" and "Conflicting"?
 - Do they find and open the sources? Do they read the caution line about the model?

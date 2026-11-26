@@ -1,14 +1,17 @@
 "use strict";
-/* Claim Check user study page. Static: shows saved model outputs from study_claims.js (no model runs here).
-   Flow: consent -> background -> instructions -> practice -> two blocks of 6 -> short survey -> save.
-   Which block gets the tool, and which claim set, comes from ?g=1..4 (counterbalancing groups). */
+/* Claim Check user study page (between-subjects version). Static: shows saved model outputs from
+   study_claims.js; no model runs here.
+   Each participant is in one arm for every claim, set by the study code (P###-<arm>) or ?a=<arm>&p=<id>:
+     1 = claim only, 2 = claim + three source passages, 3 = claim + passages + the model's verdict.
+   Flow: consent -> background -> instructions -> practice -> all claims (seeded order) -> survey -> save.
+   The earlier within-subject pilot version is in git history (commit e2e8bab). */
 
 const CONFIG = Object.assign({
   // Settings come from study_config.js (git-ignored; see study_config.example.js). The token is visible in the
   // page source, so it only keeps casual junk out. It is not a secret.
   SUBMIT_URL: "",
   TOKEN: "",
-}, window.STUDY_CONFIG || {}, { STUDY_VERSION: "pilot-0.1" });
+}, window.STUDY_CONFIG || {}, { STUDY_VERSION: "study-1.0" });
 
 const ANSWERS = [
   ["Supported", "Supported", "The claim is true or backed up."],
@@ -30,8 +33,15 @@ const PRACTICE = {
   ],
 };
 
+const ARMS = {
+  1: { name: "claim_only", sources: false, verdict: false },
+  2: { name: "evidence", sources: true, verdict: false },
+  3: { name: "evidence_verdict", sources: true, verdict: true },
+};
+const SHARE = [["yes", "Yes"], ["not_sure", "Not sure"], ["no", "No"]];
+
 const app = document.getElementById("app");
-const state = { pid: "", group: 1, trials: [], idx: -1, background: {}, post: {}, startedAt: new Date().toISOString(), shownAt: 0, srcOpens: [] };
+const state = { pid: "", arm: 0, trials: [], idx: -1, background: {}, post: {}, startedAt: new Date().toISOString(), shownAt: 0, srcOpens: [] };
 
 /* ---------- helpers ---------- */
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -70,15 +80,18 @@ function scale(name, legend, lo, hi, onChange) {
 function picked(form, name) { const c = form.querySelector(`input[name="${name}"]:checked`); return c ? c.value : null; }
 
 /* ---------- the tool panel (mirrors the browser extension popup) ---------- */
-function toolPanel(item, logOpens) {
+function toolPanel(item, logOpens, showVerdict) {
   const wrap = el("div");
-  const card = el("div", "card verdict-card " + (VERDICT_CLASS[item.verdict] || ""));
-  card.append(el("div", "tag", "Saved model output (not a live check)"));
-  const v = el("div", "verdict"); v.append(el("span", "icon", VERDICT_ICON[item.verdict] || "•"), document.createTextNode(item.verdict));
-  card.append(v, el("div", null, item.explanation));
-  if (item.uncertainty_note) card.append(el("p", "muted", item.uncertainty_note));
-  card.append(el("p", "muted", "Preliminary screening only. Read the sources and decide for yourself."));
-  wrap.append(card, el("h2", null, "Sources, most relevant first"));
+  if (showVerdict) {
+    const card = el("div", "card verdict-card " + (VERDICT_CLASS[item.verdict] || ""));
+    card.append(el("div", "tag", "Saved model output (not a live check)"));
+    const v = el("div", "verdict"); v.append(el("span", "icon", VERDICT_ICON[item.verdict] || "•"), document.createTextNode(item.verdict));
+    card.append(v, el("div", null, item.explanation));
+    if (item.uncertainty_note) card.append(el("p", "muted", item.uncertainty_note));
+    card.append(el("p", "muted", "Preliminary screening only. Read the sources and decide for yourself."));
+    wrap.append(card);
+  }
+  wrap.append(el("h2", null, showVerdict ? "Sources, most relevant first" : "Sources found by a search system, most relevant first"));
   item.evidence.slice(0, 3).forEach((s, i) => {
     const d = el("details", "src"); const sum = el("summary"); const head = el("div", "src-head");
     head.append(el("span", "src-rank", String(i + 1)), el("span", "src-domain", domainOf(s.url)));
@@ -94,28 +107,25 @@ function toolPanel(item, logOpens) {
 /* ---------- screens ---------- */
 function screenConsent() {
   const params = new URLSearchParams(location.search);
-  const g = parseInt(params.get("g"), 10);
-  const fromLink = [1, 2, 3, 4].includes(g);
-  state.group = fromLink ? g : 1 + Math.floor(Math.random() * 4);
-  state.groupSource = fromLink ? "link" : "random";
-  state.pid = (params.get("p") || "P" + Math.random().toString(36).slice(2, 8)).slice(0, 40);
+  const armFromLink = parseInt(params.get("a"), 10);
+  const fromLink = ARMS[armFromLink] && params.get("p");
+  if (fromLink) { state.arm = armFromLink; state.pid = params.get("p").slice(0, 40); state.assignment = "link"; }
   const nodes = [el("h1", null, "Claim Check study"),
-    el("p", null, "You will judge short factual claims that appeared online. For some claims you will also see the output of a prototype checking tool. It takes about 20 minutes."),
-    el("div", "card", "Draft consent text: confirm wording and approval requirements with the course staff before recruiting. "
-      + "Taking part is voluntary and you may stop at any time. We record your answers, confidence ratings and timings. "
+    el("p", null, "You will judge short factual claims that appeared online. It takes about 15 to 20 minutes."),
+    el("div", "card", "Taking part is voluntary and you may stop at any time. We record your answers, confidence ratings and timings. "
       + "We do not ask for your name, email or other identifying details. Results are used only for a course project and reported in aggregate.")];
   let code = null;
-  if (!fromLink) { // opened without a personal link: ask for the code the study team sent, like P01-2 (participant P01, group 2)
+  if (!fromLink) { // opened without a personal link: the study code from the team, like P101-2
     const fs = el("fieldset"); fs.append(el("legend", null, "Your study code (from the study team)"));
-    code = document.createElement("input"); code.type = "text"; code.placeholder = "for example P01-2"; code.autocomplete = "off"; fs.append(code);
+    code = document.createElement("input"); code.type = "text"; code.placeholder = "for example P101-2"; code.autocomplete = "off"; fs.append(code);
     nodes.push(fs);
   }
   const a = el("div", "actions");
   a.append(button("I agree, start", "primary", () => {
-    if (code && code.value.trim()) {
-      const m = code.value.trim().match(/^([A-Za-z0-9_]{1,20})-([1-4])$/);
-      if (!m) { code.setCustomValidity("Use the form P01-2"); code.reportValidity(); return; }
-      state.pid = m[1]; state.group = Number(m[2]); state.groupSource = "code";
+    if (code) {
+      const m = code.value.trim().match(/^([A-Za-z0-9_]{1,20})-([1-3])$/);
+      if (!m) { code.setCustomValidity("Enter the code you were given, for example P101-2"); code.reportValidity(); return; }
+      state.pid = m[1]; state.arm = Number(m[2]); state.assignment = "code";
     }
     screenBackground();
   }));
@@ -134,65 +144,51 @@ function screenBackground() {
 }
 
 function screenInstructions() {
+  const arm = ARMS[state.arm];
+  const n = STUDY_DATA.claims.length;
+  const what = !arm.sources ? "For each claim you will see only the claim itself."
+    : !arm.verdict ? "Each claim comes with three source passages that a search system found. They may or may not settle the claim."
+    : "Each claim comes with the verdict of a checking tool and the three source passages it read. The tool can be wrong; use it as you see fit.";
   render(el("h1", null, "How this works"),
-    el("p", null, "You will see 12 claims, one at a time, in two blocks of six. For each one, choose the option that best fits and say how sure you are."),
+    el("p", null, `You will see ${n} claims, one at a time. For each one, choose the judgement that fits best, say how sure you are, and say whether you would share it.`),
+    el("p", null, what),
     el("div", "card", "Important: please do not search the web or look anything up. Judge from what is shown on this page and what you already know. There are no trick questions, and it is fine to say you cannot tell."),
-    el("p", null, "In one block you will see only the claim. In the other block you will also see the output of a checking tool (a verdict and three source passages). The tool can be wrong. Use it as you see fit."),
-    el("p", "muted", "First, a practice claim that is made up, so you can see how the tool looks."),
-    (() => { const a = el("div", "actions"); a.append(button("Start practice", "primary", () => runTrial(PRACTICE, { practice: true, assisted: true, number: 0 }, screenReady))); return a; })());
+    el("p", "muted", "First, a made-up practice claim."),
+    (() => { const a = el("div", "actions"); a.append(button("Start practice", "primary", () => runTrial(PRACTICE, { practice: true, number: 0 }, screenReady))); return a; })());
 }
 
 function screenReady() {
-  state.trials = buildTrials();
+  const rnd = seededRandom(state.pid + "|" + state.arm);
+  state.trials = shuffled(STUDY_DATA.claims, rnd).map((c, i) => ({ item: c, number: i + 1 }));
   state.idx = -1;
   render(el("h1", null, "Practice done"), el("p", null, "Now the real claims. Remember: no searching."),
     (() => { const a = el("div", "actions"); a.append(button("Begin", "primary", nextTrial)); return a; })());
-}
-
-/* assignment: group 1/2 see set A with the tool, group 3/4 see set B with it; groups 1/3 do the tool block first */
-function buildTrials() {
-  const claims = STUDY_DATA.claims;
-  const assistedSet = state.group <= 2 ? "A" : "B";
-  const toolFirst = state.group % 2 === 1;
-  const rnd = seededRandom(state.pid + "|" + state.group);
-  const block = (set, assisted) => shuffled(claims.filter(c => c.set === set), rnd).map(c => ({ item: c, assisted }));
-  const withTool = block(assistedSet, true), without = block(assistedSet === "A" ? "B" : "A", false);
-  const order = toolFirst ? [withTool, without] : [without, withTool];
-  const trials = []; order.forEach((b, bi) => b.forEach((t, i) => trials.push({ ...t, block: bi + 1, positionInBlock: i + 1 })));
-  trials.forEach((t, i) => t.number = i + 1);
-  return trials;
 }
 
 function nextTrial() {
   state.idx += 1;
   if (state.idx >= state.trials.length) return screenSurvey();
   const t = state.trials[state.idx];
-  if (t.positionInBlock === 1 && state.idx > 0) return screenBlockBreak(t, () => showTrial(t));
-  showTrial(t);
+  runTrial(t.item, t, nextTrial, t);
 }
-function screenBlockBreak(t, then) {
-  render(el("h1", null, "Next block"),
-    el("p", null, t.assisted ? "In this block you will also see the checking tool's output." : "In this block you will see only the claim, without the tool."),
-    el("p", "muted", "Still no searching, please."),
-    (() => { const a = el("div", "actions"); a.append(button("Continue", "primary", then)); return a; })());
-}
-function showTrial(t) { runTrial(t.item, t, nextTrial, t); }
 
 /* One claim. `record` is the trial object that receives the answer (null for practice). */
 function runTrial(item, meta, done, record) {
+  const arm = ARMS[state.arm];
   state.srcOpens = [];
   const form = el("form");
-  const total = 12;
+  const total = STUDY_DATA.claims.length;
   form.append(progress(meta.practice ? 0 : meta.number - 1, total),
     el("div", "muted", meta.practice ? "Practice (made-up claim)" : `Claim ${meta.number} of ${total}`),
     (() => { const c = el("div", "card"); c.append(el("div", "claim", item.claim)); return c; })());
-  if (meta.assisted) form.append(toolPanel(item, n => state.srcOpens.push({ source: n, t_ms: Math.round(performance.now() - state.shownAt) })));
-  const check = () => next.disabled = !(picked(form, "answer") && picked(form, "confidence"));
+  if (arm.sources) form.append(toolPanel(item, n => state.srcOpens.push({ source: n, t_ms: Math.round(performance.now() - state.shownAt) }), arm.verdict));
+  const check = () => next.disabled = !(picked(form, "answer") && picked(form, "confidence") && picked(form, "share"));
   form.append(radioGroup("answer", "What is your judgement of this claim?", ANSWERS, check),
-    scale("confidence", "How sure are you?", "Not at all sure", "Very sure", check));
-  const next = button(meta.number === 12 ? "Finish claims" : "Next", "primary", () => {
+    scale("confidence", "How sure are you?", "Not at all sure", "Very sure", check),
+    radioGroup("share", "Would you share this claim with others, for example by reposting it?", SHARE, check));
+  const next = button(meta.number === total ? "Finish claims" : "Next", "primary", () => {
     if (record) {
-      record.answer = picked(form, "answer"); record.confidence = Number(picked(form, "confidence"));
+      record.answer = picked(form, "answer"); record.confidence = Number(picked(form, "confidence")); record.share = picked(form, "share");
       record.time_ms = Math.round(performance.now() - state.shownAt); record.sources_opened = state.srcOpens.slice();
       record.answered_at = new Date().toISOString();
     }
@@ -204,32 +200,42 @@ function runTrial(item, meta, done, record) {
   state.shownAt = performance.now();
 }
 
+/* Survey items depend on what the participant saw. */
+const SURVEY = {
+  1: [["enough_info", "I had enough information to judge these claims."],
+      ["want_tool", "I would want a tool that shows sources before I share a claim."]],
+  2: [["helpful", "The source passages helped me decide."],
+      ["would_use", "I would use something like this before sharing a claim."]],
+  3: [["helpful", "The tool's verdict and sources helped me decide."],
+      ["overrelied", "I may have relied on the tool's verdict more than I should have."],
+      ["would_use", "I would use something like this before sharing a claim."]],
+};
+
 function screenSurvey() {
   const form = el("form");
-  const names = ["helpful", "overrelied", "would_use"];
-  const check = () => go.disabled = !names.every(n => picked(form, n));
-  form.append(el("h1", null, "Last few questions"),
-    el("p", "muted", "These are about the block where you saw the checking tool."),
-    scale("helpful", "The tool's output helped me decide.", "Strongly disagree", "Strongly agree", check),
-    scale("overrelied", "I may have relied on the tool's verdict more than I should have.", "Strongly disagree", "Strongly agree", check),
-    scale("would_use", "I would use something like this before sharing a claim.", "Strongly disagree", "Strongly agree", check));
+  const items = SURVEY[state.arm];
+  const check = () => go.disabled = !items.every(([n]) => picked(form, n));
+  form.append(el("h1", null, "Last few questions"));
+  items.forEach(([n, text]) => form.append(scale(n, text, "Strongly disagree", "Strongly agree", check)));
   const fs = el("fieldset"); fs.append(el("legend", null, "Anything confusing or missing? (optional)"));
   const ta = document.createElement("textarea"); ta.rows = 4; fs.append(ta); form.append(fs);
   const go = button("Submit", "primary", () => {
-    state.post = { helpful: +picked(form, "helpful"), overrelied: +picked(form, "overrelied"), would_use: +picked(form, "would_use"), comments: ta.value.trim().slice(0, 2000) };
+    state.post = Object.fromEntries(items.map(([n]) => [n, +picked(form, n)]));
+    state.post.comments = ta.value.trim().slice(0, 2000);
     finish();
   });
   go.disabled = true; const a = el("div", "actions"); a.append(go); form.append(a); render(form);
 }
 
 function resultPayload() {
+  const arm = ARMS[state.arm];
   return {
-    study_version: CONFIG.STUDY_VERSION, data_source: STUDY_DATA.provenance, participant_id: state.pid, group: state.group,
-    group_source: state.groupSource, started_at: state.startedAt, finished_at: new Date().toISOString(),
+    study_version: CONFIG.STUDY_VERSION, data_source: STUDY_DATA.provenance, participant_id: state.pid, arm: state.arm,
+    condition: arm.name, assignment: state.assignment, started_at: state.startedAt, finished_at: new Date().toISOString(),
     background: state.background, post: state.post,
-    trials: state.trials.map(t => ({ number: t.number, block: t.block, claim_id: t.item.claim_id, set: t.item.set, condition: t.assisted ? "assisted" : "unassisted",
-      model_verdict_shown: t.assisted ? t.item.verdict : null, answer: t.answer, confidence: t.confidence, time_ms: t.time_ms,
-      sources_opened: t.sources_opened || [] })),
+    trials: state.trials.map(t => ({ number: t.number, claim_id: t.item.claim_id, condition: arm.name,
+      model_verdict_shown: arm.verdict ? t.item.verdict : null, answer: t.answer, confidence: t.confidence, share: t.share,
+      time_ms: t.time_ms, sources_opened: t.sources_opened || [] })),
   };
 }
 

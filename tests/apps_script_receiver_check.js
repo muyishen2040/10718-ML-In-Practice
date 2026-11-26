@@ -26,11 +26,13 @@ function makeEnv(token) {
 }
 function participant(overrides = {}) {
   const answers = ["Supported", "Refuted", "Not Enough Evidence", "Conflicting Evidence"];
-  const trials = Array.from({ length: 12 }, (_, i) => ({ number: i + 1, block: i < 6 ? 1 : 2, claim_id: `averitec:dev:${i}`, set: i % 2 ? "A" : "B",
-    condition: i < 6 ? "assisted" : "unassisted", model_verdict_shown: i < 6 ? "Refuted" : null, answer: answers[i % 4], confidence: 1 + (i % 5),
+  const shares = ["yes", "not_sure", "no"];
+  const trials = Array.from({ length: 15 }, (_, i) => ({ number: i + 1, claim_id: `averitec:dev:${i}`, condition: "evidence_verdict",
+    model_verdict_shown: "Refuted", answer: answers[i % 4], confidence: 1 + (i % 5), share: shares[i % 3],
     time_ms: 4000 + i, sources_opened: i < 3 ? [{ source: 1, t_ms: 10 }] : [] }));
-  return { token: "secret", study_version: "pilot-0.1", participant_id: "P01", group: 1, group_source: "code", started_at: "s", finished_at: "f",
-    background: { factcheck_freq: "often" }, post: { helpful: 4, overrelied: 2, would_use: 3, comments: "ok" }, trials, ...overrides };
+  return { token: "secret", study_version: "study-1.0", participant_id: "P101", arm: 3, condition: "evidence_verdict", assignment: "code",
+    started_at: "s", finished_at: "f", background: { factcheck_freq: "often" }, post: { helpful: 4, overrelied: 2, would_use: 3, comments: "ok" },
+    trials, ...overrides };
 }
 function post(env, payload) { return JSON.parse(vm.runInContext("doPost", env.ctx)({ postData: { contents: typeof payload === "string" ? payload : JSON.stringify(payload) } }).text); }
 
@@ -40,23 +42,33 @@ vm.runInContext(code, makeEnv("secret").ctx); // parses
 const env = makeEnv("secret");
 vm.runInContext(code, env.ctx);
 let r = post(env, participant());
-assert.deepStrictEqual(r, { ok: true, stored_trials: 12 });
-assert.strictEqual(env.sheets.trials.rows.length, 13);               // header + 12
+assert.deepStrictEqual(r, { ok: true, stored_trials: 15 });
+assert.strictEqual(env.sheets.trials.rows.length, 16);               // header + 15
 assert.strictEqual(env.sheets.participants.rows.length, 2);
 assert.strictEqual(env.sheets.raw.rows.length, 2);
 assert.ok(!env.sheets.raw.rows[1][3].includes("secret"), "token must not be stored");
-assert.strictEqual(JSON.parse(env.sheets.raw.rows[1][3]).trials.length, 12);
-assert.strictEqual(env.sheets.trials.rows[1][8], "Refuted");        // model_verdict_shown
-assert.strictEqual(env.sheets.trials.rows[7][8], "");               // blank when unassisted
-assert.strictEqual(env.sheets.trials.rows[1][12], 1);               // sources_opened count
+assert.strictEqual(JSON.parse(env.sheets.raw.rows[1][3]).trials.length, 15);
+assert.strictEqual(env.sheets.trials.rows[1][2], 3);                // arm
+assert.strictEqual(env.sheets.trials.rows[1][6], "Refuted");        // model_verdict_shown
+assert.strictEqual(env.sheets.trials.rows[1][9], "yes");            // share
+assert.strictEqual(env.sheets.trials.rows[1][11], 1);               // sources_opened count
+assert.strictEqual(env.sheets.participants.rows[1][10], 4);         // helpful
+
+// claim-only arm: no verdict shown, blank cell
+const e1 = makeEnv("secret"); vm.runInContext(code, e1.ctx);
+const claimOnly = participant({ participant_id: "P102", arm: 1, condition: "claim_only", post: { enough_info: 3, want_tool: 5, comments: "" } });
+claimOnly.trials = claimOnly.trials.map(t => ({ ...t, condition: "claim_only", model_verdict_shown: null, sources_opened: [] }));
+assert.strictEqual(post(e1, claimOnly).ok, true);
+assert.strictEqual(e1.sheets.trials.rows[1][6], "");
+assert.strictEqual(e1.sheets.participants.rows[1][8], 3);           // enough_info
 
 // 2. the same submission twice is stored once
 r = post(env, participant());
 assert.deepStrictEqual(r, { ok: true, duplicate: true });
-assert.strictEqual(env.sheets.trials.rows.length, 13);
+assert.strictEqual(env.sheets.trials.rows.length, 16);
 
 // 3. a different person is stored
-r = post(env, participant({ participant_id: "P02", finished_at: "g" }));
+r = post(env, participant({ participant_id: "P103", finished_at: "g" }));
 assert.strictEqual(r.ok, true);
 assert.strictEqual(env.sheets.participants.rows.length, 3);
 
@@ -64,7 +76,9 @@ assert.strictEqual(env.sheets.participants.rows.length, 3);
 const bad = [
   [participant({ token: "nope" }), "bad token"],
   [participant({ participant_id: "x y" }), "bad participant_id"],
-  [participant({ group: 9 }), "bad group"],
+  [participant({ arm: 4 }), "bad arm"],
+  [participant({ arm: 1 }), "bad arm"],                                   // arm and condition disagree
+  [Object.assign(participant(), { trials: participant().trials.map((t, i) => (i === 4 ? { ...t, share: "maybe" } : t)) }), "bad share in trial 5"],
   [Object.assign(participant(), { trials: participant().trials.map((t, i) => (i === 2 ? { ...t, answer: "Maybe" } : t)) }), "bad answer in trial 3"],
   [Object.assign(participant(), { trials: participant().trials.map((t, i) => (i === 0 ? { ...t, confidence: 7 } : t)) }), "bad confidence in trial 1"],
   ["not json at all", "not json"],
@@ -82,5 +96,5 @@ const e4 = makeEnv(null); vm.runInContext(code, e4.ctx);
 assert.strictEqual(post(e4, participant()).error, "server has no STUDY_TOKEN set");
 
 // 6. doGet reports counts
-assert.deepStrictEqual(JSON.parse(vm.runInContext("doGet", env.ctx)().text), { ok: true, participants: 2, trials: 24 });
+assert.deepStrictEqual(JSON.parse(vm.runInContext("doGet", env.ctx)().text), { ok: true, participants: 2, trials: 30 });
 console.log("receiver ok");
