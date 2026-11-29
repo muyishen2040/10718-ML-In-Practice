@@ -2,7 +2,13 @@
 
 Design and rationale: [USER_STUDY_DESIGN.md](USER_STUDY_DESIGN.md).
 
-## Main study (`study-1.0`, three arms)
+## Main study (`study-1.1`, four arms)
+
+Arm 4 (claim + own web search) was added on 2026-11-29 after six participants. The receiver was redeployed as
+version 3 of the same deployment (same URL and token); it still accepts `study-1.0` submissions from the old
+zip for arms 1-3, so participants who already have it need nothing new. Arm-4 codes need the new zip: the old
+page only accepts arms 1-3. A `lookup` header was added to column N of `trials`; tested with `T04-4` and
+`T05-1`, then cleared.
 
 1. **Receiver, once.** Done on 2026-11-26: Sheet `10718_Study_v1` (owner's gmail account), standalone Apps Script
    project with `SHEET_ID` set to that Sheet, token created by running `setupToken()`, deployed as web app
@@ -16,12 +22,12 @@ Design and rationale: [USER_STUDY_DESIGN.md](USER_STUDY_DESIGN.md).
    If a browser has opened the page before, force-reload so it picks up the new `study_config.js`.
 4. **Package.** `zip -r local/claimcheck_study.zip apps/study -x "apps/study/apps_script/*" "apps/study/__pycache__/*" "apps/study/study_config.example.js"`.
    Share it only with recruiters and participants; it contains the receiver URL and token.
-5. **Codes.** Give each recruiter a run of consecutive codes from `configs/user_study_codes_v1.csv`, in
-   multiples of three (for example P101-P115 to one person, P116-P130 to the next). Hand them out in order,
+5. **Codes.** Since 2026-11-29 use `configs/user_study_codes_v2.csv` in its `order`, skipping used codes. Each
+   recruiter keeps their v1 range plus the arm-4 codes inserted into it (runs of whole blocks of four). Hand them out in order,
    one per participant, never reused. Keep any list linking codes to names private, outside the Sheet and git.
    If someone drops out, do not reuse the code; take the next one.
 6. **Participants** unzip, open `apps/study/index.html` in Chrome or Safari, type their code, and finish in
-   15-20 minutes. No searching. If the last screen does not say "saved", they download their answers and send the file.
+   15-25 minutes. No searching in arms 1-3; arm 4 may search in another tab. If the last screen does not say "saved", they download their answers and send the file.
 7. **Check** progress any time: download the Sheet's `raw` tab as CSV and run
    `python3 scripts/analyze_study_v1.py --raw-csv raw.csv`.
 

@@ -24,13 +24,15 @@ codes = load("make_study_codes")
 CLAIMS = [c["claim_id"] for c in json.loads((ROOT / "configs" / "user_study_claims_v1.json").read_text())["claims"]]
 GOLD = {cid: {"gold": "Supported" if i % 3 == 0 else "Refuted", "model": "Refuted" if i % 3 == 0 else "Supported"}
         for i, cid in enumerate(CLAIMS)}   # 5 Supported, 10 Refuted; the model gets every decision wrong
-SURVEY = {1: {"enough_info": 3, "want_tool": 4}, 2: {"helpful": 4, "would_use": 3}, 3: {"helpful": 4, "overrelied": 2, "would_use": 3}}
+SURVEY = {1: {"enough_info": 3, "want_tool": 4}, 2: {"helpful": 4, "would_use": 3}, 3: {"helpful": 4, "overrelied": 2, "would_use": 3},
+          4: {"enough_info": 4, "want_tool": 3}}
 
 
 def person(pid, arm, answer="Refuted", share="no", finished="f"):
     trials = [{"number": i + 1, "claim_id": cid, "condition": v1.ARMS[arm],
                "model_verdict_shown": GOLD[cid]["model"] if arm == 3 else None, "answer": answer, "confidence": 3,
-               "share": share, "time_ms": 4000 + i, "sources_opened": [{"source": 1, "t_ms": 5}] if arm > 1 else []}
+               "share": share, "time_ms": 4000 + i, "sources_opened": [{"source": 1, "t_ms": 5}] if arm in (2, 3) else [],
+               **({"lookup": "factcheck" if i % 2 else "none"} if arm == 4 else {})}
               for i, cid in enumerate(CLAIMS)]
     return {"study_version": "study-1.0", "participant_id": pid, "arm": arm, "condition": v1.ARMS[arm], "assignment": "code",
             "finished_at": finished, "background": {"factcheck_freq": "often"}, "post": {**SURVEY[arm], "comments": ""},
@@ -39,7 +41,7 @@ def person(pid, arm, answer="Refuted", share="no", finished="f"):
 
 class StudyV1Test(unittest.TestCase):
     def test_valid_people_pass(self):
-        for arm in (1, 2, 3):
+        for arm in (1, 2, 3, 4):
             self.assertEqual(v1.check(person("P1", arm), 15), [], arm)
 
     def test_detects_problems(self):
@@ -52,6 +54,12 @@ class StudyV1Test(unittest.TestCase):
         p = person("P1", 2)
         p["condition"] = "claim_only"
         self.assertTrue(any("does not match" in x for x in v1.check(p, 15)))
+        p = person("P1", 4)
+        del p["trials"][3]["lookup"]
+        self.assertTrue(any("lookup" in x for x in v1.check(p, 15)))
+        p = person("P1", 1)
+        p["trials"][0]["lookup"] = "none"                          # lookup recorded outside the search arm
+        self.assertTrue(any("lookup" in x for x in v1.check(p, 15)))
         p = person("P1", 2)
         p["trials"].pop()
         self.assertTrue(any("15" in x for x in v1.check(p, 15)))
@@ -79,6 +87,27 @@ class StudyV1Test(unittest.TestCase):
         for b in range(17):
             self.assertEqual(sorted(r["arm"] for r in rows[3 * b:3 * b + 3]), [1, 2, 3])
         self.assertEqual(rows, codes.make_codes(51))   # reproducible
+
+    def test_search_arm_codes(self):
+        v1_rows = codes.make_codes(51)
+        used = {"P113", "P114", "P115", "P116", "P117", "P118"}
+        rows = codes.add_search_arm(v1_rows, used, extra=2)
+        self.assertEqual(rows, codes.add_search_arm(v1_rows, used, extra=2))     # reproducible
+        self.assertFalse(used & {r["participant_id"] for r in rows})
+        old = {r["code"] for r in v1_rows}
+        self.assertTrue({r["code"] for r in rows if r["arm"] != 4} <= old)        # v1 codes unchanged
+        blocks = [rows[4 * b:4 * b + 4] for b in range(15)]
+        for block in blocks:
+            self.assertEqual(sorted(r["arm"] for r in block), [1, 2, 3, 4])
+        self.assertEqual([r["arm"] for r in rows[60:]], [4, 4])
+        main = rows[:52] + rows[60:]                                            # 13 blocks + 2 extra, plus 6 used
+        self.assertEqual({a: sum(r["arm"] == a for r in main) for a in (1, 2, 3, 4)}, {1: 13, 2: 13, 3: 13, 4: 15})
+
+    def test_search_arm_summary(self):
+        rows = v1.flatten(person("P201", 4), GOLD) + v1.flatten(person("P101", 1), GOLD)
+        text = "\n".join(v1.summary_lines(rows))
+        self.assertIn("Claim + own search", text)
+        self.assertIn("found a fact-check: 7/15", text)
 
     def test_end_to_end_raw_csv(self):
         with tempfile.TemporaryDirectory() as tmp:

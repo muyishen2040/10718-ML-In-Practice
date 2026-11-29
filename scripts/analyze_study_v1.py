@@ -1,11 +1,11 @@
-"""Check and analyse results of the between-subjects user study (study-1.0).
+"""Check and analyse results of the between-subjects user study (study-1.0 and 1.1).
 
     python3 scripts/analyze_study_v1.py --raw-csv raw_sheet.csv --gold claims.csv [--csv judgements.csv]
         [--participants-csv participants.csv] [--summary-md summary.md]
     python3 scripts/analyze_study_v1.py RESULTS_DIR ...      (folder of downloaded per-person JSON files)
 
 Each participant is in one arm for every claim: 1 claim only, 2 claim + three passages, 3 claim + passages +
-the saved baseline's verdict. Metrics follow report Part 1, computed per participant and then averaged with
+the saved baseline's verdict, 4 claim only with free web search (study-1.1; each trial records what was looked up). Metrics follow report Part 1, computed per participant and then averaged with
 equal weight within each arm:
   balanced accuracy of the trust decision (accept = answered Supported), false reassurance (non-Supported
   claims accepted / non-Supported claims judged), false alarm (Supported claims withheld / Supported claims
@@ -27,13 +27,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze_study_results import ANSWERS, T_CRIT, load_gold, mean, median  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-ARMS = {1: "claim_only", 2: "evidence", 3: "evidence_verdict"}
-ARM_LABEL = {1: "Claim only", 2: "Claim + sources", 3: "Claim + sources + verdict"}
+ARMS = {1: "claim_only", 2: "evidence", 3: "evidence_verdict", 4: "claim_search"}
+ARM_LABEL = {1: "Claim only", 2: "Claim + sources", 3: "Claim + sources + verdict", 4: "Claim + own search"}
+LOOKUP = {"none": "looked nothing up", "searched": "searched, no fact-check found",
+          "factcheck": "found a fact-check", "ai": "asked an AI assistant"}
 SHARE = {"yes", "not_sure", "no"}
-SURVEY = {1: ("enough_info", "want_tool"), 2: ("helpful", "would_use"), 3: ("helpful", "overrelied", "would_use")}
+SURVEY = {1: ("enough_info", "want_tool"), 2: ("helpful", "would_use"), 3: ("helpful", "overrelied", "would_use"),
+          4: ("enough_info", "want_tool")}
 FIELDS = ["participant_id", "arm", "condition", "number", "claim_id", "gold", "model_verdict", "model_verdict_shown",
           "answer", "accepted", "decision_correct", "four_way_correct", "confidence", "share", "shared",
-          "time_ms", "sources_opened", "model_wrong_decision", "made_model_decision"]
+          "time_ms", "sources_opened", "lookup", "model_wrong_decision", "made_model_decision"]
 PARTICIPANT_FIELDS = ["participant_id", "arm", "condition", "n", "n_supported", "n_other", "balanced_accuracy",
                       "decision_accuracy", "four_way_accuracy", "false_reassurance", "fr_denominator", "false_alarm",
                       "fa_denominator", "mean_confidence", "median_time_s", "share_yes", "share_yes_non_supported",
@@ -63,8 +66,10 @@ def check(result, n_claims):
             problems.append(f"trial {n}: missing time")
         if (t.get("model_verdict_shown") is not None) != (arm == 3):
             problems.append(f"trial {n}: verdict shown does not match arm {arm}")
-        if arm == 1 and t.get("sources_opened"):
-            problems.append(f"trial {n}: sources opened in the claim-only arm")
+        if arm in (1, 4) and t.get("sources_opened"):
+            problems.append(f"trial {n}: sources opened in a claim-only arm")
+        if (t.get("lookup") in LOOKUP) != (arm == 4):
+            problems.append(f"trial {n}: lookup answer does not match arm {arm}")
     post = result.get("post") or {}
     if not all(post.get(k) for k in SURVEY[arm]):
         problems.append("survey missing")
@@ -81,7 +86,7 @@ def flatten(result, gold):
                "number": t["number"], "claim_id": t["claim_id"], "gold": gold_label, "model_verdict": model,
                "model_verdict_shown": t.get("model_verdict_shown"), "answer": t["answer"], "accepted": accepted,
                "confidence": t["confidence"], "share": t["share"], "shared": int(t["share"] == "yes"),
-               "time_ms": t["time_ms"], "sources_opened": len(t.get("sources_opened") or [])}
+               "time_ms": t["time_ms"], "sources_opened": len(t.get("sources_opened") or []), "lookup": t.get("lookup")}
         if gold_label:
             row["decision_correct"] = int(accepted == (gold_label == "Supported"))
             row["four_way_correct"] = int(t["answer"] == gold_label)
@@ -179,9 +184,18 @@ def summary_lines(rows):
                    f"would share {sh}/{shd} ({pct(sh / shd if shd else float('nan'))}), "
                    f"would share a non-Supported claim {shn}/{frd} ({pct(shn / frd if frd else float('nan'))})")
     out += ["", "Differences in balanced accuracy (Welch 95% interval):"]
-    for x, y in ((3, 1), (2, 1), (3, 2)):
+    for x, y in ((3, 1), (2, 1), (3, 2), (2, 4), (3, 4), (4, 1)):
         d, lo, hi = welch(ba[x], ba[y])
         out.append(f"  {ARM_LABEL[x]} minus {ARM_LABEL[y]}: {pp(d)} ({pp(lo)} to {pp(hi)})")
+    searched = [r for r in rows if r["arm"] == 4 and r.get("gold")]
+    if searched:
+        out += ["", "Claim + own search, by what the participant reported looking up (judgements, not people):"]
+        for key, label in LOOKUP.items():
+            rs = [r for r in searched if r["lookup"] == key]
+            if rs:
+                k = sum(r["decision_correct"] for r in rs)
+                out.append(f"  {label}: {len(rs)}/{len(searched)} judgements, correct accept/withhold {k}/{len(rs)} ({pct(k / len(rs))})")
+        out.append("  These claims were already fact-checked; a found fact-check is an answer that a new claim would not have.")
     wrong = [r for r in rows if r.get("model_wrong_decision") == 1]
     if wrong:
         out += ["", "Over-reliance check, on claims where the baseline's accept/withhold decision is wrong:"]
@@ -190,7 +204,7 @@ def summary_lines(rows):
             if ws:
                 k = sum(r["made_model_decision"] for r in ws)
                 out.append(f"  {ARM_LABEL[a]}: made the same wrong decision on {k}/{len(ws)} ({pct(k / len(ws))})")
-        out.append("  Arm 3 saw the verdict; arms 1 and 2 show how often people make that decision without it.")
+        out.append("  Arm 3 saw the verdict; the other arms show how often people make that decision without it.")
     out += ["", "Small samples: read intervals, not just point estimates."]
     return out
 

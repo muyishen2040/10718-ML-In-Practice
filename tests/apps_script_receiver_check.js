@@ -62,6 +62,17 @@ assert.strictEqual(post(e1, claimOnly).ok, true);
 assert.strictEqual(e1.sheets.trials.rows[1][6], "");
 assert.strictEqual(e1.sheets.participants.rows[1][8], 3);           // enough_info
 
+// search arm: lookup answer required and stored in the last column
+const e5 = makeEnv("secret"); vm.runInContext(code, e5.ctx);
+const search = participant({ participant_id: "P201", arm: 4, condition: "claim_search", post: { enough_info: 4, want_tool: 3, comments: "" } });
+search.trials = search.trials.map(t => ({ ...t, condition: "claim_search", model_verdict_shown: null, sources_opened: [], lookup: "factcheck" }));
+assert.strictEqual(post(e5, search).ok, true);
+assert.strictEqual(e5.sheets.trials.rows[0][13], "lookup");
+assert.strictEqual(e5.sheets.trials.rows[1][13], "factcheck");
+assert.strictEqual(e1.sheets.trials.rows[1][13], "");             // other arms leave it blank
+const noLookup = JSON.parse(JSON.stringify(search)); noLookup.finished_at = "z"; delete noLookup.trials[6].lookup;
+assert.deepStrictEqual(post(e5, noLookup), { ok: false, error: "bad lookup in trial 7" });
+
 // 2. the same submission twice is stored once
 r = post(env, participant());
 assert.deepStrictEqual(r, { ok: true, duplicate: true });
@@ -76,7 +87,8 @@ assert.strictEqual(env.sheets.participants.rows.length, 3);
 const bad = [
   [participant({ token: "nope" }), "bad token"],
   [participant({ participant_id: "x y" }), "bad participant_id"],
-  [participant({ arm: 4 }), "bad arm"],
+  [participant({ arm: 4 }), "bad arm"],                                   // arm 4 is claim_search
+  [participant({ arm: 5, condition: "x" }), "bad arm"],
   [participant({ arm: 1 }), "bad arm"],                                   // arm and condition disagree
   [Object.assign(participant(), { trials: participant().trials.map((t, i) => (i === 4 ? { ...t, share: "maybe" } : t)) }), "bad share in trial 5"],
   [Object.assign(participant(), { trials: participant().trials.map((t, i) => (i === 2 ? { ...t, answer: "Maybe" } : t)) }), "bad answer in trial 3"],

@@ -2,7 +2,8 @@
 /* Claim Check user study page (between-subjects version). Static: shows saved model outputs from
    study_claims.js; no model runs here.
    Each participant is in one arm for every claim, set by the study code (P###-<arm>) or ?a=<arm>&p=<id>:
-     1 = claim only, 2 = claim + three source passages, 3 = claim + passages + the model's verdict.
+     1 = claim only, 2 = claim + three source passages, 3 = claim + passages + the model's verdict,
+     4 = claim only, but the participant may search the web in another tab (what people do today; added in 1.1).
    Flow: consent -> background -> instructions -> practice -> all claims (seeded order) -> survey -> save.
    The earlier within-subject pilot version is in git history (commit e2e8bab). */
 
@@ -11,7 +12,7 @@ const CONFIG = Object.assign({
   // page source, so it only keeps casual junk out. It is not a secret.
   SUBMIT_URL: "",
   TOKEN: "",
-}, window.STUDY_CONFIG || {}, { STUDY_VERSION: "study-1.0" });
+}, window.STUDY_CONFIG || {}, { STUDY_VERSION: "study-1.1" });
 
 const ANSWERS = [
   ["Supported", "Supported", "The claim is true or backed up."],
@@ -37,7 +38,14 @@ const ARMS = {
   1: { name: "claim_only", sources: false, verdict: false },
   2: { name: "evidence", sources: true, verdict: false },
   3: { name: "evidence_verdict", sources: true, verdict: true },
+  4: { name: "claim_search", sources: false, verdict: false, search: true },
 };
+const LOOKUP = [
+  ["none", "I did not look anything up"],
+  ["searched", "I searched, but found no fact-check of this claim"],
+  ["factcheck", "I found a fact-check article about this claim"],
+  ["ai", "I asked an AI assistant"],
+];
 const SHARE = [["yes", "Yes"], ["not_sure", "Not sure"], ["no", "No"]];
 
 const app = document.getElementById("app");
@@ -111,7 +119,7 @@ function screenConsent() {
   const fromLink = ARMS[armFromLink] && params.get("p");
   if (fromLink) { state.arm = armFromLink; state.pid = params.get("p").slice(0, 40); state.assignment = "link"; }
   const nodes = [el("h1", null, "Claim Check study"),
-    el("p", null, "You will judge short factual claims that appeared online. It takes about 15 to 20 minutes."),
+    el("p", null, "You will judge short factual claims that appeared online. It takes about 15 to 25 minutes."),
     el("div", "card", "Taking part is voluntary and you may stop at any time. We record your answers, confidence ratings and timings. "
       + "We do not ask for your name, email or other identifying details. Results are used only for a course project and reported in aggregate.")];
   let code = null;
@@ -123,7 +131,7 @@ function screenConsent() {
   const a = el("div", "actions");
   a.append(button("I agree, start", "primary", () => {
     if (code) {
-      const m = code.value.trim().match(/^([A-Za-z0-9_]{1,20})-([1-3])$/);
+      const m = code.value.trim().match(/^([A-Za-z0-9_]{1,20})-([1-4])$/);
       if (!m) { code.setCustomValidity("Enter the code you were given, for example P101-2"); code.reportValidity(); return; }
       state.pid = m[1]; state.arm = Number(m[2]); state.assignment = "code";
     }
@@ -146,13 +154,16 @@ function screenBackground() {
 function screenInstructions() {
   const arm = ARMS[state.arm];
   const n = STUDY_DATA.claims.length;
-  const what = !arm.sources ? "For each claim you will see only the claim itself."
+  const what = arm.search ? "For each claim you will see only the claim itself, but you may look it up on the web."
+    : !arm.sources ? "For each claim you will see only the claim itself."
     : !arm.verdict ? "Each claim comes with three source passages that a search system found. They may or may not settle the claim."
     : "Each claim comes with the verdict of a checking tool and the three source passages it read. The tool can be wrong; use it as you see fit.";
   render(el("h1", null, "How this works"),
     el("p", null, `You will see ${n} claims, one at a time. For each one, choose the judgement that fits best, say how sure you are, and say whether you would share it.`),
     el("p", null, what),
-    el("div", "card", "Important: please do not search the web or look anything up. Judge from what is shown on this page and what you already know. There are no trick questions, and it is fine to say you cannot tell."),
+    arm.search
+      ? el("div", "card", "You may search the web in another browser tab, as you normally would (any search engine or website). Please do not ask other people or AI chatbots. After each claim we ask what you looked up. There are no trick questions, and it is fine to say you cannot tell.")
+      : el("div", "card", "Important: please do not search the web or look anything up. Judge from what is shown on this page and what you already know. There are no trick questions, and it is fine to say you cannot tell."),
     el("p", "muted", "First, a made-up practice claim."),
     (() => { const a = el("div", "actions"); a.append(button("Start practice", "primary", () => runTrial(PRACTICE, { practice: true, number: 0 }, screenReady))); return a; })());
 }
@@ -161,7 +172,7 @@ function screenReady() {
   const rnd = seededRandom(state.pid + "|" + state.arm);
   state.trials = shuffled(STUDY_DATA.claims, rnd).map((c, i) => ({ item: c, number: i + 1 }));
   state.idx = -1;
-  render(el("h1", null, "Practice done"), el("p", null, "Now the real claims. Remember: no searching."),
+  render(el("h1", null, "Practice done"), el("p", null, ARMS[state.arm].search ? "Now the real claims. Search as much or as little as you like." : "Now the real claims. Remember: no searching."),
     (() => { const a = el("div", "actions"); a.append(button("Begin", "primary", nextTrial)); return a; })());
 }
 
@@ -182,15 +193,19 @@ function runTrial(item, meta, done, record) {
     el("div", "muted", meta.practice ? "Practice (made-up claim)" : `Claim ${meta.number} of ${total}`),
     (() => { const c = el("div", "card"); c.append(el("div", "claim", item.claim)); return c; })());
   if (arm.sources) form.append(toolPanel(item, n => state.srcOpens.push({ source: n, t_ms: Math.round(performance.now() - state.shownAt) }), arm.verdict));
-  const check = () => next.disabled = !(picked(form, "answer") && picked(form, "confidence") && picked(form, "share"));
+  if (arm.search) form.append(el("p", "muted", "You may search for this claim in another tab."));
+  const check = () => next.disabled = !(picked(form, "answer") && picked(form, "confidence") && picked(form, "share")
+    && (!arm.search || picked(form, "lookup")));
   form.append(radioGroup("answer", "What is your judgement of this claim?", ANSWERS, check),
     scale("confidence", "How sure are you?", "Not at all sure", "Very sure", check),
     radioGroup("share", "Would you share this claim with others, for example by reposting it?", SHARE, check));
+  if (arm.search) form.append(radioGroup("lookup", "What did you look up for this claim?", LOOKUP, check));
   const next = button(meta.number === total ? "Finish claims" : "Next", "primary", () => {
     if (record) {
       record.answer = picked(form, "answer"); record.confidence = Number(picked(form, "confidence")); record.share = picked(form, "share");
       record.time_ms = Math.round(performance.now() - state.shownAt); record.sources_opened = state.srcOpens.slice();
       record.answered_at = new Date().toISOString();
+      if (arm.search) record.lookup = picked(form, "lookup");
     }
     done();
   });
@@ -209,6 +224,8 @@ const SURVEY = {
   3: [["helpful", "The tool's verdict and sources helped me decide."],
       ["overrelied", "I may have relied on the tool's verdict more than I should have."],
       ["would_use", "I would use something like this before sharing a claim."]],
+  4: [["enough_info", "Searching gave me enough information to judge these claims."],
+      ["want_tool", "I would want a tool that shows sources before I share a claim."]],
 };
 
 function screenSurvey() {
@@ -235,7 +252,7 @@ function resultPayload() {
     background: state.background, post: state.post,
     trials: state.trials.map(t => ({ number: t.number, claim_id: t.item.claim_id, condition: arm.name,
       model_verdict_shown: arm.verdict ? t.item.verdict : null, answer: t.answer, confidence: t.confidence, share: t.share,
-      time_ms: t.time_ms, sources_opened: t.sources_opened || [] })),
+      time_ms: t.time_ms, sources_opened: t.sources_opened || [], ...(arm.search ? { lookup: t.lookup } : {}) })),
   };
 }
 

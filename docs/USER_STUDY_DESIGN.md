@@ -1,37 +1,50 @@
 # User study design
 
-Owner: Teammate A (interface). Main study (`study-1.0`) set up 2026-11-26, not yet run. The earlier
+Owner: Teammate A (interface). Main study (`study-1.0`) started 2026-11-27; a fourth arm with free web
+search was added on 2026-11-29 (`study-1.1`) after six participants had finished. The earlier
 within-subject pilot (5 people, `pilot-0.1`) is described at the end. Nothing here claims a benefit;
 results depend on the data.
 
-## Main study: three arms, between subjects
+## Main study: four arms, between subjects
 
 Changed after course feedback: a person sees one kind of support for every claim, so nothing learned in
 one condition carries into another.
 
 - Question: does seeing sources, or sources plus the baseline's verdict, change how accurately people
   decide to accept (gold Supported) or withhold trust from (Refuted, Not Enough Evidence, Conflicting
-  Evidence) unfamiliar claims? No searching in any arm.
-- Arms (1 : 1 : 1):
+  Evidence) unfamiliar claims? And how does that compare with what people do today, searching on their own?
+  No searching in arms 1-3; arm 4 may search freely.
+- Arms (1 : 1 : 1 : 1):
 
 | Arm | Condition | What the participant sees |
 | --- | --- | --- |
 | 1 | `claim_only` | The claim only |
 | 2 | `evidence` | The claim and the three BM25 passages, labelled as found by a search system |
 | 3 | `evidence_verdict` | The claim, the saved baseline's verdict (DistilBERT trained on BM25 top three, argmax, no cutoff) with its caution line, and the same three passages |
+| 4 | `claim_search` | The claim only; may search the web in another tab (no asking people or AI chatbots). After each claim: what they looked up (nothing / searched, no fact-check found / found a fact-check / asked an AI assistant) |
+
+- Why arm 4: course feedback said that forbidding search limits realism. Arm 4 is the realistic comparison,
+  current practice without our tool. Arms 1-3 stay without search so that any difference among them comes
+  from what the page shows. Caveat: these claims were already fact-checked, so searching can find the answer
+  directly; for a new claim no fact-check exists yet. The lookup answer lets the analysis separate the two.
+- Arm 4 started after six participants (two in each of arms 1-3). From then on codes come in blocks of four
+  (`configs/user_study_codes_v2.csv`), so arm 4 is recruited alongside the others, not at the end.
 
 - Every participant judges all 15 claims in a seeded random order, after one made-up practice claim shown
   in their own arm's format. Per claim: one of the four labels, confidence 1-5, and "Would you share this
   claim?" (yes / not sure / no). Time and opened sources are logged. Survey items differ by arm.
 - Assignment: study codes `P###-<arm>` from `configs/user_study_codes_v1.csv` (made by
   `scripts/make_study_codes.py`, seed 718): 51 codes, arms balanced in blocks of three, so any three
-  consecutive codes cover all arms. Hand codes out in order, never reuse one; give each recruiter a run of
+  consecutive codes cover all arms. `configs/user_study_codes_v2.csv` (`--add-search-arm`, seed 7184) keeps
+  every unused v1 code and inserts one arm-4 code `P2##-4` into each unused block, plus two extra arm-4 codes
+  (P216, P217) to bring arm 4 level; hand-out order is the `order` column. Hand codes out in order, never reuse one; give each recruiter a run of
   consecutive codes. A link `index.html?a=<arm>&p=<id>` also works. The page refuses to start without a valid code.
-- Target 45 completers (15 per arm). Roughly, with a participant-level SD of 0.15 to 0.20 in balanced
+- Target 60 completers (15 per arm). Roughly, with a participant-level SD of 0.15 to 0.20 in balanced
   accuracy, 15 per arm detects a difference of about 15 to 20 percentage points between two arms
   (two-sided 5%, 80% power); smaller differences, likely between arms 2 and 3, may not be distinguishable.
 - Primary outcome: each participant's balanced accuracy over the 15 claims, averaged within arm; arm 3 vs 1
-  is the primary contrast, 2 vs 1 and 3 vs 2 secondary (Welch intervals). Secondary: false reassurance and
+  is the primary contrast; 2 vs 4 and 3 vs 4 (the tool against searching on one's own), 2 vs 1 and 3 vs 2 are
+  secondary (Welch intervals). In arm 4, accuracy is also reported by what was looked up. Secondary: false reassurance and
   false alarm with their denominators, four-way accuracy, confidence, time, share rates (including sharing
   non-Supported claims), and over-reliance: on the 5 claims where the baseline's accept/withhold decision is
   wrong, how often people make that same decision in arm 3 compared with arms 1 and 2.
@@ -63,15 +76,16 @@ claims. Deliberately chosen, not a random sample; gold labels are only used to c
 ### Running it and analysis
 
 Setup and procedure: [USER_STUDY_PILOT.md](USER_STUDY_PILOT.md) ("Main study"). The receiver
-(`apps/study/apps_script/Code.gs`) now expects `arm`, `condition` and a share answer per claim, so it must be
-deployed again, preferably to a new Sheet. Analysis:
+(`apps/study/apps_script/Code.gs`) expects `arm`, `condition` and a share answer per claim, and a `lookup`
+answer per claim in arm 4 (last column of `trials`). Analysis:
 
 ```bash
 python3 scripts/analyze_study_v1.py --raw-csv raw.csv --gold <claims CSV or dev predictions> \
   --csv judgements.csv --participants-csv participants.csv --summary-md summary.md
 ```
 
-It validates each submission (15 claims, arm matches what was shown, answers present, no reused codes) and
+It validates each submission (15 claims, arm matches what was shown, answers present, lookup answers only in
+arm 4, no reused codes) and
 skips pilot submissions.
 
 # Pilot (within-subject, superseded)
