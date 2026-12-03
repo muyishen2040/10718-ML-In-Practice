@@ -59,8 +59,12 @@ Rolling windows share historical training data. Report each window separately.
    results. Do not overwrite the same manifest while teammates are running it.
 
 Before release, agree on the manifest schema and loader across model runners.
-The revision runner consumes the published manifest. The pair-reader CLI still
-needs manifest support before it can train a comparable temporal model.
+The revision runner consumes the published manifest. The pair reader consumes it
+through [team_release.py](../src/evaluation/team_release.py), which follows this
+pointer, checks the manifest hash and reuses `temporal_protocol.validate_manifest`:
+`run_evidence_reader.py train --release-config configs/team_evaluation.json --fold-id FOLD`
+fits on `fit`, chooses the learning rate and Supported threshold on `validation`,
+freezes that choice, then scores `evaluation` once without refitting.
 
 ## Loading the published path in Colab
 
