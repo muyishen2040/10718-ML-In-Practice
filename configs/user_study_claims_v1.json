@@ -1,0 +1,21 @@
+{
+  "purpose": "Claims for the main user study (between-subjects, three arms; every participant sees all 15 claims in their arm).",
+  "how_chosen": "The 12 pilot claims (configs/user_study_claims.json) plus three from scripts/select_study_claims.py candidates (seed 718, 8 per gold-label x model-output cell), chosen by hand for readable passages: 00199 (Supported, model Supported), 00140 (Supported, model Refuted) and 00363 (Refuted, model Refuted). Result: 5 Supported and 10 other claims (6 Refuted, 2 Not Enough Evidence, 2 Conflicting Evidence). The baseline's accept/withhold decision is right on 10 and wrong on 5 (3 false reassurances, 2 false alarms), close to its 68% decision accuracy on eligible dev claims. Deliberate sample, not random; gold labels were used to choose and are used to score.",
+  "claims": [
+    {"claim_id": "averitec:dev:00058", "set": "all"},
+    {"claim_id": "averitec:dev:00093", "set": "all"},
+    {"claim_id": "averitec:dev:00112", "set": "all"},
+    {"claim_id": "averitec:dev:00141", "set": "all"},
+    {"claim_id": "averitec:dev:00257", "set": "all"},
+    {"claim_id": "averitec:dev:00375", "set": "all"},
+    {"claim_id": "averitec:dev:00047", "set": "all"},
+    {"claim_id": "averitec:dev:00135", "set": "all"},
+    {"claim_id": "averitec:dev:00246", "set": "all"},
+    {"claim_id": "averitec:dev:00357", "set": "all"},
+    {"claim_id": "averitec:dev:00467", "set": "all"},
+    {"claim_id": "averitec:dev:00499", "set": "all"},
+    {"claim_id": "averitec:dev:00199", "set": "all"},
+    {"claim_id": "averitec:dev:00140", "set": "all"},
+    {"claim_id": "averitec:dev:00363", "set": "all"}
+  ]
+}
