@@ -1,8 +1,7 @@
 # Team work plan
 
-Updated December 3, 2026. The final integration branch
-`chore/final-project-cleanup` combines the temporal revision and the three
-teammate branches. See [FINAL_REPRODUCTION.md](FINAL_REPRODUCTION.md) for the
+Updated December 3, 2026. The shared `main` branch includes the final cleanup,
+temporal revision and all three teammate branches. See [FINAL_REPRODUCTION.md](FINAL_REPRODUCTION.md) for the
 current entry points and [FINAL_RESULTS.md](FINAL_RESULTS.md) for results.
 
 ## Responsibilities

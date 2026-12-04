@@ -1,5 +1,9 @@
 # Final repository integration and cleanup
 
+Follow-up: the cleanup branch was subsequently merged into `main` on December 3,
+2026. Current setup instructions use `main`; the record below describes the
+cleanup branch before that merge.
+
 Date: December 3, 2026. Branch: `chore/final-project-cleanup`.
 This update records code/documentation integration, not a new training run.
 

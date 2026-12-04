@@ -16,13 +16,13 @@ claims, provide an always-on service, or replace the separate [participant study
 For a new checkout:
 
 ```bash
-git clone --branch chore/final-project-cleanup https://github.com/muyishen2040/10718-ML-In-Practice.git
+git clone --branch main https://github.com/muyishen2040/10718-ML-In-Practice.git
 cd 10718-ML-In-Practice
 git log -1 --oneline
 ```
 
 For an existing checkout, inspect `git status` and preserve local changes before
-switching. Fetch `origin`, switch to `chore/final-project-cleanup` and update
+switching. Fetch `origin`, switch to `main` and update
 with `git pull --ff-only`. This checkout includes the model selector and
 teammate study code. Record the revision you actually use.
 

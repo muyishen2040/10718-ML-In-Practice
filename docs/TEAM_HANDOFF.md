@@ -1,10 +1,10 @@
 # Teammate and agent handoff
 
 Updated December 3, 2026. This guide assumes no access to earlier conversations.
-The consolidated checkout is `chore/final-project-cleanup`. It includes the
+The consolidated checkout is `main`. It includes the
 extension/backend, study page, temporal evaluation and teammate model tooling.
-The older branches remain provenance references; `main` has not yet received
-this integration.
+The cleanup and teammate branches have been merged into `main`.
+Older branches remain provenance references.
 
 For final analyses, read [FINAL_REPRODUCTION.md](FINAL_REPRODUCTION.md) and
 [FINAL_RESULTS.md](FINAL_RESULTS.md) first. For extension setup use
@@ -85,18 +85,18 @@ path or permission; the shared data does not need to be downloaded again.
 
 ## Git checkout
 
-The final integration is on `chore/final-project-cleanup`, based on
+The final integration is merged into `main`, based on
 `feat/part1-temporal-evaluation` with the three teammate branches merged.
 For a new checkout:
 
 ```bash
-git clone --branch chore/final-project-cleanup https://github.com/muyishen2040/10718-ML-In-Practice.git
+git clone --branch main https://github.com/muyishen2040/10718-ML-In-Practice.git
 cd 10718-ML-In-Practice
 git rev-parse HEAD
 ```
 
 For an existing checkout, inspect `git status` and preserve local changes before
-switching. Fetch origin and use the integration branch for this final snapshot.
+switching. Fetch origin, switch to `main` and update with `git pull --ff-only`.
 Do not reset or overwrite another teammate's work. Use a separate task branch
 and personal output directory for new changes. Google Drive permissions and
 runtime authorization are independent of Git.

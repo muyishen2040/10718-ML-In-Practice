@@ -6,10 +6,9 @@ Conflicting Evidence. The user reviews the sources and makes the final decision.
 
 ## Start here
 
-This checkout consolidates temporal evaluation, the browser extension, participant
-study and teammate model tooling. The integration branch is
-[`chore/final-project-cleanup`](https://github.com/muyishen2040/10718-ML-In-Practice/tree/chore/final-project-cleanup);
-`main` has not yet received this integration.
+The shared [`main` branch](https://github.com/muyishen2040/10718-ML-In-Practice/tree/main)
+includes temporal evaluation, the browser extension, participant study and
+teammate model tooling. Use `main` for setup and final-report reproduction.
 
 | Goal | Guide |
 | --- | --- |

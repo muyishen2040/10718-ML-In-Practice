@@ -42,8 +42,8 @@ under `notebooks/archive/`, indexed by its README. Put new product code under
 `apps/` and shared ML/evaluation logic under `src/`.
 
 For final-report reproduction, start with [FINAL_REPRODUCTION.md](docs/FINAL_REPRODUCTION.md)
-and [FINAL_RESULTS.md](docs/FINAL_RESULTS.md). This integration is on
-`chore/final-project-cleanup`; do not claim it is on `main` before it is merged.
+and [FINAL_RESULTS.md](docs/FINAL_RESULTS.md). The consolidated implementation
+is merged into `main`; use that branch for setup and new task branches.
 Historical guides are in `docs/archive/`; dependency profiles are under
 `requirements/`. Private notes/report drafts are preserved under ignored `local/`.
 Resolve status against current code, saved run configurations, and result JSONs.

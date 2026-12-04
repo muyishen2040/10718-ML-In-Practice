@@ -1,7 +1,7 @@
 # Reproduce the final project
 
-Run commands from the repository root. This consolidated code is on
-`chore/final-project-cleanup`; record `git rev-parse HEAD` with every run.
+Run commands from the repository root on `main`.
+Record `git rev-parse HEAD` with every run.
 It combines the temporal revision, extension/backend and all three teammate
 branches. No training, paid API call or new participant collection is required
 to recalculate the final cached analyses.
