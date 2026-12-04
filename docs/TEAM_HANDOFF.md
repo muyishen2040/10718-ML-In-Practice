@@ -1,31 +1,33 @@
 # Teammate and agent handoff
 
-Updated November 5, 2026. This guide assumes no access to earlier conversations.
-The current assignment is A: browser extension/interface; B: local ML method;
-C: hosted API models. Names can replace the A/B/C placeholders.
-The time-based split release is pending. See [EVALUATION.md](EVALUATION.md) and the
-[release pointer](../configs/team_evaluation.json); do not infer that those
-splits or a new evaluation command already exist.
+Updated December 3, 2026. This guide assumes no access to earlier conversations.
+The consolidated checkout is `chore/final-project-cleanup`. It includes the
+extension/backend, study page, temporal evaluation and teammate model tooling.
+The older branches remain provenance references; `main` has not yet received
+this integration.
 
-Root cleanup: current onboarding starts from `README.md` and `AGENTS.md`.
-Dependency profiles live in `requirements/`; earlier specifications/runbooks
-live in `docs/archive/`. The duplicate root guides were removed. Private draft
-notes were preserved in the ignored `local/` directory and are
-not teammate onboarding sources.
+For final analyses, read [FINAL_REPRODUCTION.md](FINAL_REPRODUCTION.md) and
+[FINAL_RESULTS.md](FINAL_RESULTS.md) first. For extension setup use
+[apps/COLAB_BACKEND.md](../apps/COLAB_BACKEND.md) from this checkout.
+The participant study is separate: [USER_STUDY_DESIGN.md](USER_STUDY_DESIGN.md).
+
+Shared data stays in Drive. Private notes, drafts and participant exports stay
+in ignored `local/`; models and generated outputs stay out of Git.
 
 ## Start here
 
 We are building a misinformation screening assistant. A user enters a factual
 claim; the system retrieves up to three passages, predicts Supported, Refuted,
 Not Enough Evidence, or Conflicting Evidence, and lets the user decide whether
-to trust or share it. The long-term outcome is better user decisions. Our current
-experiments measure retrieval and verdict prediction offline.
+to trust or share it. The goal is better user decisions. We evaluated retrieval
+and verdict prediction
+offline and conducted a participant pilot using precomputed evidence and verdicts.
 
 The baseline and Initial ML Solution assignments are complete. A stronger
 classifier and several retrieval/reading changes have produced modest gains,
-but no reliably large improvement. The current work is to understand which
-evidence actually resolves a claim and to select models that generalize to later
-claims. The product is not ready for autonomous endorsement.
+but no reliably large improvement. Completed work includes chronological model
+comparisons, calibration/abstention analysis and a four-condition participant study.
+The product is not ready for autonomous endorsement.
 
 Read these sources in order:
 
@@ -73,54 +75,31 @@ Check `configs/team_evaluation.json` before training or prompt selection.
 
 | Owner | Work that can start now | Dependency for the next stage |
 | --- | --- | --- |
-| A: interface | Mock claim-entry/results flow and proposed backend contract | A real adapter from B/C; a retrieval implementation for arbitrary live claims |
-| B: local method | Inspect saved predictions/configurations and reader code; prepare one bounded change | Published time-based split and runner support before new comparative fitting |
-| C: API models | Provider mocks, parsing, per-call caching and resume behavior | Published split before paid prompt pilots or model selection |
+| A: interface | Extension/backend and study page are implemented | Deployment credentials and participant collection stay outside Git |
+| B: local method | Inspect saved predictions/configurations and reader code; prepare one bounded change | Use the released manifest; current reader CLI supports it |
+| C: API models | Provider mocks, parsing, per-call caching and resume behavior | Use the released split for comparisons; paid calls require a deliberate run |
 
 End setup with a short update: role, code revision, paths checked, first
 deliverable and missing dependencies. If access fails, report the exact missing
 path or permission; the shared data does not need to be downloaded again.
 
-## Git publication status: check this before cloning for new experiments
+## Git checkout
 
-Git remote and local checkout verified November 5, 2026:
-
-- The shared team branch is
-  [main](https://github.com/muyishen2040/10718-ML-In-Practice/tree/main).
-- The reader feature branch was merged into `main` through commit
-  `a7a7b8371306c173fa99c6c550b45c2ac49f56d6`. Create new task branches from
-  `origin/main`.
-- Tested code and cleanup snapshot:
-  `bd328349bc75b4aa1f0c714657f6a0ed48b16195` (106 tests passed). This commit
-  includes the follow-up reader, notebooks and handoff documents. Later commits
-  on the same branch may update documentation; record the exact revision you use.
-
-The code and handoff are published. Drive access and the new temporal evaluation
-release remain separate setup steps. A portable notebook contains its own source
-snapshot and can run without a branch checkout, but its code should not be mixed
-with imports from another notebook or checkout in the same Python session.
-
-To inspect the remote and start a task branch in a fresh Colab checkout:
-
-```python
-!git ls-remote --heads https://github.com/muyishen2040/10718-ML-In-Practice.git
-!git clone --branch main https://github.com/muyishen2040/10718-ML-In-Practice.git /content/10718-ML-In-Practice
-%cd /content/10718-ML-In-Practice
-!git log -1 --oneline
-```
-
-Run the clone cell only when that directory is absent. If it already exists,
-inspect `git status` and the current branch first; preserve any local work before
-switching. Create your own task branch from the published shared base:
+The final integration is on `chore/final-project-cleanup`, based on
+`feat/part1-temporal-evaluation` with the three teammate branches merged.
+For a new checkout:
 
 ```bash
-git fetch origin
-git switch --create team/teammate-a-interface origin/main
+git clone --branch chore/final-project-cleanup https://github.com/muyishen2040/10718-ML-In-Practice.git
+cd 10718-ML-In-Practice
+git rev-parse HEAD
 ```
 
-Use `team/teammate-b-method` and `team/teammate-c-api` for the other tasks.
-Submit a small PR with the experiment setup, result links and limitations.
-Avoid concurrent work on the same branch or output directory.
+For an existing checkout, inspect `git status` and preserve local changes before
+switching. Fetch origin and use the integration branch for this final snapshot.
+Do not reset or overwrite another teammate's work. Use a separate task branch
+and personal output directory for new changes. Google Drive permissions and
+runtime authorization are independent of Git.
 
 ## Add shared data to your own Colab
 
@@ -260,6 +239,15 @@ print('Passage fields:', sorted(passages[0]) if passages else [])
 ```
 
 ## Colab code and runtime choices
+
+For the extension's saved-model backend, use the
+[CPU serving guide](../apps/COLAB_BACKEND.md) and portable
+[`extension_backend_cpu_colab.ipynb`](../notebooks/extension_backend_cpu_colab.ipynb).
+This workflow is included in the consolidated checkout. It mounts shared Drive,
+copies a small serving bundle into the CPU
+runtime, and uses a private authenticated relay on the extension user's computer.
+It serves known benchmark claims; it does not add live retrieval or change the
+evaluation release. See the November 10 update in the progress record for checks.
 
 Choose one source route per fresh session:
 

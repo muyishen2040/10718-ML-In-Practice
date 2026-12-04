@@ -5,11 +5,15 @@ for teammates and agents who have no access to earlier conversations.
 
 | Document | Purpose |
 | --- | --- |
+| [FINAL_REPRODUCTION.md](FINAL_REPRODUCTION.md) | Final-report inputs, commands and snapshot rules |
+| [FINAL_RESULTS.md](FINAL_RESULTS.md) | Current aggregate results with metric denominators and limitations |
+| [USER_STUDY_DESIGN.md](USER_STUDY_DESIGN.md) | Participant page, conditions and receiver setup |
 | [TEAM_HANDOFF.md](TEAM_HANDOFF.md) | Project introduction, Drive/Colab/Git setup and artifact map |
 | [TEAM_PROGRESS.md](TEAM_PROGRESS.md) | Historical report results, later experiments and current limitations |
 | [TEAM_WORKPLAN.md](TEAM_WORKPLAN.md) | Current responsibilities, dependencies and integration order |
 | [EVALUATION.md](EVALUATION.md) | Chronological split release and common scoring |
 | [INTEGRATION_CONTRACT.md](INTEGRATION_CONTRACT.md) | Proposed common interface/backend/model boundary |
+| [Colab CPU backend](../apps/COLAB_BACKEND.md) | Shared-Drive model loading and private extension testing on one computer |
 | [Interface task](tasks/TEAMMATE_A_INTERFACE.md) | Browser extension and backend integration |
 | [Local-method task](tasks/TEAMMATE_B_METHOD.md) | Retrieval/selection and verifier improvements |
 | [API-model task](tasks/TEAMMATE_C_API.md) | Hosted verifier comparison and provider adapter |

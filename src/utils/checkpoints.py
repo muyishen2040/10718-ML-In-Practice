@@ -2,9 +2,44 @@
 from __future__ import annotations
 
 import json
+import os
+from contextlib import contextmanager
 from pathlib import Path
 
 from src.utils.io import write_json, write_jsonl
+
+
+@contextmanager
+def exclusive_run_lock(path: Path):
+    """Reject concurrent writers; release the OS lock even after interruption."""
+    with path.open("a+b") as handle:
+        if os.name == "nt":
+            import errno
+            import msvcrt
+
+            if handle.seek(0, os.SEEK_END) == 0:
+                handle.write(b"\0")
+                handle.flush()
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as error:
+                if error.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise BlockingIOError("Run already has a writer") from error
+                raise
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def atomic_jsonl(rows, path: Path) -> None:
@@ -20,7 +55,9 @@ def bind_run(path: Path, config: dict) -> None:
     write_json(config, path)
 
 
-def read_journal(path: Path, expected_ids: set[str]) -> dict[str, dict]:
+def read_journal(
+    path: Path, expected_ids: set[str] | None = None, *, key: str = "claim_id"
+) -> dict[str, dict]:
     if not path.exists():
         return {}
     found = {}
@@ -43,22 +80,24 @@ def read_journal(path: Path, expected_ids: set[str]) -> dict[str, dict]:
                 handle.truncate(start)
             repaired = True
             break
-        cid = str(row.get("claim_id") or "")
-        if cid not in expected_ids or cid in found:
-            raise ValueError(f"Unexpected or duplicate journal claim ID: {cid!r}")
-        found[cid] = row
+        row_id = str(row.get(key) or "")
+        if not row_id or row_id in found or (expected_ids is not None and row_id not in expected_ids):
+            raise ValueError(f"Unexpected or duplicate journal {key}: {row_id!r}")
+        found[row_id] = row
     if not repaired and data and not data.endswith(b"\n"):
         with path.open("ab") as handle:
             handle.write(b"\n")
     return found
 
 
-def append_journal(path: Path, rows: list[dict]) -> None:
+def append_journal(path: Path, rows: list[dict], *, sync: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8", newline="\n") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         handle.flush()
+        if sync:
+            os.fsync(handle.fileno())
 
 
 def latest_complete_trainer_checkpoint(directory: Path) -> str | None:
