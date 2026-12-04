@@ -1,4 +1,3 @@
-import fcntl
 import json
 import re
 import warnings
@@ -9,6 +8,7 @@ import pytest
 
 from scripts import run_llm_baseline as runner
 from src.utils.io import read_jsonl, write_jsonl
+from src.utils.checkpoints import exclusive_run_lock
 from src.verification.llm_zero_shot import LLMVerdict, call_openai_structured
 
 
@@ -244,8 +244,7 @@ def test_legacy_cache_requires_explicit_reset(benchmark):
 def test_concurrent_writer_is_rejected(benchmark):
     run = benchmark
     run.directory.mkdir(parents=True)
-    with (run.directory / ".classify_top3.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_run_lock(run.directory / ".classify_top3.lock"):
         with pytest.raises(SystemExit) as exit_info:
             runner.main(run.args)
     assert exit_info.value.code == 2

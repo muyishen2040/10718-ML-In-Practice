@@ -26,7 +26,8 @@ explicit adaptation to consume it.
 - `scripts/run_part1_revision.py` prepares the release, recalculates historical
   dev metrics, trains logistic regression and DistilBERT, and summarizes results.
   `scripts/score_trust_predictions.py` validates coverage and scores a released
-  partition. Historical reader notebooks still need manifest integration.
+  partition. The current pair-reader CLI also consumes this manifest; frozen
+  historical notebooks keep their original split unless explicitly adapted.
 
 Select hyperparameters and Supported-score thresholds on each fold's validation
 partition before future-window prediction. The first revision evaluates the

@@ -7,8 +7,8 @@ The user makes the final trust or sharing decision.
 
 ## Read before starting
 
-For a request to set up the extension for user testing, use the published
-`feat/colab-extension-backend` branch and start with
+For a request to set up the extension for user testing, use this consolidated
+checkout and start with
 [the complete backend/extension setup](apps/COLAB_BACKEND.md). This task belongs
 to interface work; no additional role clarification is needed. That guide covers
 Drive access, the private CPU backend, local relay, model selector and shutdown.
@@ -34,16 +34,17 @@ access, first deliverable and any missing dependency; no earlier chat is needed.
 
 Read [the evaluation release guide](docs/EVALUATION.md) and
 `configs/team_evaluation.json` before new comparative training or prompt selection.
-While its status is pending, continue setup, mocks and recorded-mechanics checks.
+The release status is ready; its hash and fold IDs must match shared Drive.
 Historical notebooks do not automatically consume this new pointer. Use
 [the common integration contract](docs/INTEGRATION_CONTRACT.md) for new product
 adapters. Script entry-point paths are stable; older experiment notebooks are
 under `notebooks/archive/`, indexed by its README. Put new product code under
 `apps/` and shared ML/evaluation logic under `src/`.
 
-These files are the current onboarding entry point. The root contains only
-`README.md`, `AGENTS.md` and the base `requirements.txt` entry point as visible
-files. Historical guides are in `docs/archive/`; dependency profiles are under
+For final-report reproduction, start with [FINAL_REPRODUCTION.md](docs/FINAL_REPRODUCTION.md)
+and [FINAL_RESULTS.md](docs/FINAL_RESULTS.md). This integration is on
+`chore/final-project-cleanup`; do not claim it is on `main` before it is merged.
+Historical guides are in `docs/archive/`; dependency profiles are under
 `requirements/`. Private notes/report drafts are preserved under ignored `local/`.
 Resolve status against current code, saved run configurations, and result JSONs.
 Do not delete a script merely because its method failed: tests and other runners
@@ -69,6 +70,8 @@ experiment merely to reorganize files; validate current generator output separat
   describe an experiment as completed without its outputs.
 - Confirm a branch exists remotely before telling teammates to check it out.
   A local commit or an embedded notebook does not imply publication on GitHub.
+- Keep participant-level exports and free-text responses under ignored `local/`.
+  Only aggregate study results belong in public documentation.
 
 ## Preserve comparable experiments
 

@@ -21,25 +21,19 @@ the archive records that change and its original file hashes.
 
 ## New team evaluation
 
-The chronological training split release is pending. Existing portable
-notebooks contain historical source/configuration snapshots and do not
-automatically consume [the team evaluation pointer](../configs/team_evaluation.json).
-Adapt the relevant runner to the published manifest before reporting a result
-as the new temporal comparison. Do not silently use a notebook's old random or
-grouped holdout because the new release is still pending.
+The chronological release is ready in
+[configs/team_evaluation.json](../configs/team_evaluation.json).
+Use [the evaluation guide](../docs/EVALUATION.md) and current CLI runners.
+Frozen portable notebooks keep their historical source and split; they do not
+automatically consume the new manifest. Do not silently report a historical
+grouped holdout as a chronological evaluation.
 
-Use a fresh session for a different bundled source/dependency snapshot, change
-new output paths to your own Drive folder, and keep shared reference inputs
-unchanged. New notebooks should retain progress bars, resumable journals and
-input/configuration binding. New hosted-model runs need their own runner audit;
-the legacy API script is not yet a turnkey full-population, interruption-safe
-benchmark. See [C's brief](../docs/tasks/TEAMMATE_C_API.md).
+The final calibration and participant-snapshot analyses use saved predictions
+and do not need a GPU or a new notebook. Follow
+[FINAL_REPRODUCTION.md](../docs/FINAL_REPRODUCTION.md).
 
-The two reader reference notebooks retain their frozen self-contained source
-and dependency files. Their legacy virtual dependency filename is restored
-inside the temporary runtime and does not require a root file in this checkout.
-Current builders now bundle `requirements/reader-colab.txt`. A rebuilt notebook
-gets a new source hash and needs its own run directory.
-
-The [script map](../scripts/README.md) distinguishes active building blocks from
-reproduction, historical experiments and deferred external-data commands.
+Use a fresh session for a different bundled source/dependency snapshot and write
+new outputs to your own Drive folder. Preserve progress bars, resumable journals
+and input/configuration binding. The hosted runner now supports bound inputs,
+per-attempt budgeting and resume; [scripts/README.md](../scripts/README.md) explains
+the offline preflight and deliberate live-call options.

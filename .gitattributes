@@ -4,5 +4,7 @@
 *.json text eol=lf
 *.ipynb text eol=lf
 *.txt text eol=lf
+*.mjs text eol=lf
+*.ini text eol=lf
 .gitignore text eol=lf
 .gitattributes text eol=lf

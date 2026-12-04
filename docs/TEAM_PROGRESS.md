@@ -1,8 +1,21 @@
 # Shared experiment progress
 
-Updated November 17, 2026. This is the portable project record for teammates and
+Updated December 3, 2026. This is the portable project record for teammates and
 agents. Run JSONs and configurations are authoritative; rounded tables below
 summarize them. The submitted report and later research are separate snapshots.
+
+## Final snapshot
+
+[FINAL_RESULTS.md](FINAL_RESULTS.md) is the current aggregate result summary.
+[FINAL_REPRODUCTION.md](FINAL_REPRODUCTION.md) provides the code and exact inputs
+for chronological evaluation, cached uncertainty analysis and the final
+participant snapshot. The historical tables below keep their original metrics
+and selection record; they are not the current model-selection objective.
+
+The final study snapshot contains 32 retained participant codes and 480 judgments.
+Calibration/abstention analysis uses two pre-refit NLI-reader checkpoints, not the
+study's DistilBERT. The consolidated code includes all three teammate branches;
+the API evidence is a synthetic smoke test, not a full benchmark evaluation.
 
 ## Source and verification record
 

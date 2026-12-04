@@ -9,23 +9,22 @@ Cloudflare tunnel, SSH daemon, GPU, training or full-corpus scan is needed.
 Use a paid Colab account with a positive compute balance. Normal Colab resource
 and usage limits still apply. This setup is for supervised testing on your own
 computer, using known AVeriTeC dev claims. It does not add retrieval for arbitrary
-claims, provide an always-on service, or establish a completed user study.
+claims, provide an always-on service, or replace the separate [participant study page](../docs/USER_STUDY_DESIGN.md).
 
 ## Get the correct branch and data access
 
 For a new checkout:
 
 ```bash
-git clone --branch feat/colab-extension-backend https://github.com/muyishen2040/10718-ML-In-Practice.git
+git clone --branch chore/final-project-cleanup https://github.com/muyishen2040/10718-ML-In-Practice.git
 cd 10718-ML-In-Practice
 git log -1 --oneline
 ```
 
 For an existing checkout, inspect `git status` and preserve local changes before
-switching. Fetch `origin`, then switch to `feat/colab-extension-backend` and
-update with `git pull --ff-only`. Do not switch to `main` for this workflow.
-The model-selector implementation is commit `20cebdf`; later documentation
-commits on this branch also apply. Record the revision you actually use.
+switching. Fetch `origin`, switch to `chore/final-project-cleanup` and update
+with `git pull --ff-only`. This checkout includes the model selector and
+teammate study code. Record the revision you actually use.
 
 Open the shared [10718_averitec Drive folder](https://drive.google.com/drive/folders/19tuNxxB1y9arSmLnrQcxRuPvDQBf6YeK)
 using the account you will authorize in Colab. Viewer access is sufficient.

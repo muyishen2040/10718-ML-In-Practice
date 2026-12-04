@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -23,7 +22,7 @@ from src.data.averitec import CANONICAL_LABELS  # noqa: E402
 from src.data.evidence import index_claims  # noqa: E402
 from src.evaluation.classification import evaluate_predictions  # noqa: E402
 from src.evaluation.end_to_end import annotate_retrieval_coverage, evaluate_by_retrieval_coverage  # noqa: E402
-from src.utils.checkpoints import append_journal, atomic_jsonl, bind_run, read_journal  # noqa: E402
+from src.utils.checkpoints import append_journal, atomic_jsonl, bind_run, exclusive_run_lock, read_journal  # noqa: E402
 from src.utils.io import read_jsonl, write_json  # noqa: E402
 from src.utils.runs import resolve_run_directory, sha256_file, write_run_manifest  # noqa: E402
 from src.verification.hosted_verifier import HOSTED_SYSTEM_PROMPT  # noqa: E402
@@ -412,12 +411,10 @@ def main(argv=None) -> None:
     try:
         directory = resolve_run_directory(args.output_dir, args.run_name)
         directory.mkdir(parents=True, exist_ok=True)
-        with (directory / f".{args.variant}.lock").open("a", encoding="utf-8") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                parser.error(f"Another process is writing this run: {directory}")
+        with exclusive_run_lock(directory / f".{args.variant}.lock"):
             report = run(args, directory / args.variant)
+    except BlockingIOError:
+        parser.error(f"Another process is writing this run: {directory}")
     except ValueError as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))

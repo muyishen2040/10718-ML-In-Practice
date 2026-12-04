@@ -5,6 +5,20 @@ Start with [your task brief](../docs/README.md) and the shared
 Existing script paths remain stable because tests and other runners import
 their helpers. Experimental CLI entry points are not necessarily unused code.
 
+## Final report analyses
+
+- [run_cached_uncertainty_study.mjs](run_cached_uncertainty_study.mjs): temperature/
+  Platt calibration and abstention using saved reader probabilities; Node 18+.
+- [analyze_field_snapshot.mjs](analyze_field_snapshot.mjs): fixed final response
+  snapshot, duplicate handling, participant metrics and Welch intervals.
+- [analyze_study_v1.py](analyze_study_v1.py): general 15-claim study analysis.
+- [analyze_study_results.py](analyze_study_results.py): earlier within-person pilot.
+- [make_study_codes.py](make_study_codes.py), [select_study_claims.py](select_study_claims.py):
+  study setup utilities; do not regenerate an ongoing study's assignments/claims.
+
+Use [FINAL_REPRODUCTION.md](../docs/FINAL_REPRODUCTION.md) for exact inputs and
+commands. Private study exports and participant-level outputs stay outside Git.
+
 ## Current reader and baseline building blocks
 
 | Entry point | Purpose | Current guidance |

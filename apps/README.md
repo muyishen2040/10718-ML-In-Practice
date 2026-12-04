@@ -8,6 +8,7 @@ for the shared-Drive CPU runtime and private local connection. Code locations:
 apps/
   browser-extension/    Teammate A: browser client and results panel
   backend/              Teammate A: HTTP boundary and integration
+  study/                Participant study page and Apps Script receiver
 ```
 
 The local reader and hosted-provider adapters stay in shared Python code under
@@ -20,3 +21,8 @@ Follow [the integration contract](../docs/INTEGRATION_CONTRACT.md) and
 dependencies when actual implementations are added. Credentials remain on the
 backend, and a mounted personal Drive is a development input location rather
 than an assumed deployment filesystem.
+
+The study page presents precomputed evidence and verdicts and does not require
+the Colab backend. Follow [the study guide](../docs/USER_STUDY_DESIGN.md).
+Copy `study/study_config.example.js` to ignored `study/study_config.js`
+for your receiver URL/token. Never commit the real configuration or responses.
